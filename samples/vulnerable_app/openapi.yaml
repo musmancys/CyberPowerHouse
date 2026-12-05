@@ -1,0 +1,11 @@
+openapi: "3.0.0"
+info:
+  title: Vulnerable Demo API
+  version: "1.0.0"
+paths:
+  /users/{id}:
+    get:
+      summary: Get user by ID without auth
+      responses:
+        "200":
+          description: OK

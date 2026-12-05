@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="author" content="FTPirateTokken" />
+  <title>CyberPowerHouse — Security Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="/static/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+      <div>
+        <div class="sidebar-brand">
+          <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="#0B1220" stroke="#22D3EE" stroke-width="4"/>
+            <path d="M22 20L14 32l8 12M42 20l8 12-8 12" stroke="#22D3EE" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="32" cy="32" r="5" fill="#22D3EE"/>
+          </svg>
+          <span class="sidebar-label">CyberPowerHouse</span>
+        </div>
+
+        <nav class="sidebar-nav">
+          <button type="button" class="nav-item active" data-page="overview">
+            <span class="nav-item-left"><span aria-hidden="true">⊞</span><span class="sidebar-label">Overview</span></span>
+          </button>
+          <button type="button" class="nav-item" id="nav-new-scan">
+            <span class="nav-item-left"><span aria-hidden="true">⊕</span><span class="sidebar-label">New scan</span></span>
+          </button>
+          <button type="button" class="nav-item hidden" id="nav-live-btn" data-page="live">
+            <span class="nav-item-left"><span aria-hidden="true">◉</span><span class="sidebar-label">Live scan</span></span>
+            <span class="nav-badge">Running</span>
+          </button>
+          <button type="button" class="nav-item" data-page="reports">
+            <span class="nav-item-left"><span aria-hidden="true">▤</span><span class="sidebar-label">Reports</span></span>
+            <span class="nav-badge" id="sidebar-reports-count">0</span>
+          </button>
+          <button type="button" class="nav-item" data-page="analyst">
+            <span class="nav-item-left"><span aria-hidden="true">◈</span><span class="sidebar-label">Ask the analyst</span></span>
+          </button>
+          <button type="button" class="nav-item" data-page="security">
+            <span class="nav-item-left"><span aria-hidden="true">⛨</span><span class="sidebar-label">Security &amp; ethics</span></span>
+          </button>
+          <button type="button" class="nav-item" data-page="settings">
+            <span class="nav-item-left"><span aria-hidden="true">⚙</span><span class="sidebar-label">Settings</span></span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-status" id="sidebar-ai-status">
+        <span class="status-dot dot-err" id="sidebar-ai-dot"></span>
+        <span class="sidebar-status-text" id="sidebar-ai-text">Checking AI connection...</span>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="content-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn btn-sm mobile-menu-btn" id="mobile-menu-btn" aria-label="Open menu">☰</button>
+          <select id="active-target-select" class="target-select" aria-label="Active target selector">
+            <option value="">No scans yet</option>
+          </select>
+          <span class="mode-pill hidden" id="topbar-mode-pill">Passive</span>
+        </div>
+        <div class="topbar-right">
+          <button type="button" class="btn btn-sm btn-icon" id="theme-toggle-btn" aria-label="Toggle light or dark theme" title="Toggle theme">☀</button>
+          <button type="button" class="btn btn-sm btn-icon" id="notif-bell-btn" aria-label="Notifications" title="Notifications">
+            🔔<span class="unread-dot hidden" id="notif-unread-badge">0</span>
+          </button>
+          <div class="popover hidden" id="notif-popover" role="region" aria-label="Notifications">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <strong>Notifications</strong>
+              <button type="button" class="btn btn-sm" id="notif-mark-read">Mark all read</button>
+            </div>
+            <div id="notif-list" class="muted" style="max-height:240px; overflow-y:auto; font-size:13px;">Nothing new.</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="topbar-new-scan">+ New scan</button>
+        </div>
+      </header>
+
+      <!-- SETUP BLOCKER WHEN API KEY MISSING/INVALID -->
+      <div id="setup-screen" class="hidden" style="max-width: 680px; margin: 40px auto; padding: 0 20px;">
+        <div class="card">
+          <h1>Add your API key to the .env file, then restart</h1>
+          <p class="muted">CyberPowerHouse requires a valid AI key before running scans or answering questions.</p>
+          <div id="setup-reason" class="notice-err"></div>
+          <ol style="padding-left:20px; margin:12px 0;">
+            <li>Open <code>.env</code> in the project root (or copy <code>.env.example</code> to <code>.env</code>).</li>
+            <li>Set <code>LLM_PROVIDER</code> (<code>gemini</code>, <code>openai</code>, or <code>anthropic</code>), <code>LLM_API_KEY</code>, and <code>LLM_MODEL</code>.</li>
+            <li>Restart the server with <code>python run.py</code> and refresh.</li>
+          </ol>
+          <pre class="code-block">LLM_PROVIDER=gemini
+LLM_API_KEY=your_real_api_key
+LLM_MODEL=gemini-2.0-flash</pre>
+        </div>
+      </div>
+
+      <div class="workspace-body" id="workspace-body">
+        <main class="main-area">
+          <!-- PAGE 1: OVERVIEW -->
+          <section id="page-overview">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
+              <div>
+                <h1>Welcome to CyberPowerHouse</h1>
+                <p class="muted" id="overview-subline">No scans yet. Start your first scan below.</p>
+              </div>
+              <span class="muted" id="overview-last-time" style="font-size:12px;"></span>
+            </div>
+
+            <!-- Empty state (no scans yet): real scan box + sample buttons + chat preview -->
+            <div id="overview-empty" class="grid-2">
+              <div class="card">
+                <h2>Start your first security scan</h2>
+                <p class="muted">Paste a website URL, drop a project archive, or try a built-in sample target.</p>
+                <form id="empty-scan-form">
+                  <label for="empty-url-input">Website URL (passive check)</label>
+                  <input type="url" id="empty-url-input" placeholder="https://example.com" style="margin-bottom:10px;" />
+                  <label for="empty-file-input">Or upload a .zip / code file</label>
+                  <input type="file" id="empty-file-input" style="margin-bottom:12px;" />
+                  <label style="display:flex; align-items:center; gap:8px; font-weight:400; cursor:pointer; margin-bottom:12px;">
+                    <input type="checkbox" id="empty-consent" style="width:auto;" />
+                    <span>I own this target or have permission to test it.</span>
+                  </label>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary" id="empty-start-btn" disabled>Scan my project</button>
+                    <button type="button" class="btn" id="empty-sample-app">Scan the sample project</button>
+                    <button type="button" class="btn" id="empty-sample-site">Scan the sample website</button>
+                  </div>
+                  <p id="empty-scan-hint" class="muted" style="font-size:12px; margin-top:8px;">Enter a URL or choose a file, then confirm permission.</p>
+                </form>
+              </div>
+
+              <div class="card" style="display:flex; flex-direction:column; min-height:320px;">
+                <h2>Ask the analyst</h2>
+                <p class="muted" style="font-size:13px;">Ask general security questions or get help choosing a scan mode.</p>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                  <button type="button" class="chip-btn" data-preview-q="Which scan mode should I choose?">Which scan mode?</button>
+                  <button type="button" class="chip-btn" data-preview-q="What makes a cookie unsafe?">Unsafe cookies?</button>
+                </div>
+                <div id="preview-chat-log" style="flex:1; max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
+                  <div class="msg msg-assistant">Ask me anything about web security, cookies, leaked keys, or how to scan your project.</div>
+                </div>
+                <form id="preview-chat-form" style="display:flex; gap:6px;">
+                  <input type="text" id="preview-chat-input" placeholder="Ask a security question..." aria-label="Chat preview input" required />
+                  <button type="submit" class="btn btn-primary btn-sm">Ask</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Populated Overview (when at least 1 scan exists) -->
+            <div id="overview-populated" class="hidden">
+              <div class="grid-2" style="margin-bottom:18px;">
+                <div class="card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <h3>Security score</h3>
+                    <button type="button" class="btn btn-sm" id="ov-view-report">View report</button>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:18px;">
+                    <div class="gauge-wrap">
+                      <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true">
+                        <circle cx="56" cy="56" r="46" stroke="var(--surface-2)" stroke-width="10" fill="none"/>
+                        <circle id="ov-gauge-arc" cx="56" cy="56" r="46" stroke="var(--accent)" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 56 56)"/>
+                      </svg>
+                      <div class="gauge-center">
+                        <strong id="ov-grade" style="font-size:1.7rem; line-height:1;">-</strong>
+                        <span class="muted" id="ov-score-sub" style="font-size:12px;">0/100</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div id="ov-delta-line" class="hidden" style="color:var(--sev-safe); font-weight:600; font-size:13px; margin-bottom:6px;"></div>
+                      <p id="ov-summary-line" class="muted" style="font-size:13px; margin-bottom:8px;"></p>
+                      <button type="button" class="btn btn-sm" id="ov-reach-grade-a">See how to reach grade A</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <h3 style="margin-bottom:10px;">Risk breakdown</h3>
+                  <div style="display:flex; align-items:center; gap:18px;">
+                    <div style="width:120px; height:120px;"><canvas id="ov-donut"></canvas></div>
+                    <div id="ov-donut-legend" style="flex:1;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h2>Specialist reviewers</h2>
+                <span class="muted" id="ov-agents-status" style="font-size:13px;"></span>
+              </div>
+              <div class="grid-6" id="ov-reviewers-grid" style="margin-bottom:20px;"></div>
+
+              <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  <h2 style="margin:0;">Latest findings</h2>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;" id="ov-filter-chips">
+                    <button type="button" class="chip-btn" data-ov-sev="ALL">All</button>
+                    <button type="button" class="chip-btn" data-ov-sev="Critical">Critical</button>
+                    <button type="button" class="chip-btn" data-ov-sev="High">High</button>
+                    <button type="button" class="chip-btn" data-ov-sev="Medium">Medium</button>
+                    <button type="button" class="btn btn-sm" id="ov-view-all-findings">View all findings</button>
+                  </div>
+                </div>
+                <div id="ov-findings-list"></div>
+              </div>
+            </div>
+
+            <!-- Slim collapsed bar on Overview ONLY while a scan is running -->
+            <div id="ov-console-bar" class="overview-console-bar hidden">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <span id="ov-console-bar-label" class="mono" style="font-size:13px; color:#5BA8FF;">Scan console: scanning...</span>
+                <button type="button" class="btn btn-sm" id="ov-console-toggle">Expand</button>
+              </div>
+              <div id="ov-console-expanded" class="hidden" style="margin-top:10px;">
+                <div id="ov-console-body" class="scan-console-body" role="log" aria-live="off" style="height:220px;"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PAGE 2: LIVE SCAN -->
+          <section id="page-live" class="hidden">
+            <h1>Live scan</h1>
+            <p class="muted" id="live-target-label">Waiting for scan...</p>
+            <div id="live-reviewers-list" class="card" style="margin:14px 0;"></div>
+            <a href="#live-after-console" class="muted" style="font-size:12px;">Skip console</a>
+            <div class="scan-console" id="live-scan-console">
+              <div class="scan-console-head">
+                <strong>Scan console</strong>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                  <button type="button" class="btn btn-sm hidden" id="console-jump-btn">Jump to latest</button>
+                  <button type="button" class="btn btn-sm" id="console-pause-btn">Pause</button>
+                  <button type="button" class="btn btn-sm" id="console-copy-btn">Copy log</button>
+                  <button type="button" class="btn btn-sm" id="console-clear-btn">Clear</button>
+                  <label style="display:inline-flex; align-items:center; gap:5px; margin:0; font-size:12px; color:#94A3B8; cursor:pointer;">
+                    <input type="checkbox" id="console-autoscroll" checked style="width:auto;" /> Auto-scroll
+                  </label>
+                </div>
+              </div>
+              <div class="scan-console-body" id="live-console-body" role="log" aria-live="off"></div>
+            </div>
+            <div id="live-after-console" class="card" style="margin-top:16px;">
+              <h3>Findings as they appear</h3>
+              <div id="live-findings-feed" class="muted">Waiting for reviewers...</div>
+            </div>
+          </section>
+
+          <!-- PAGE 3: REPORTS LIST -->
+          <section id="page-reports" class="hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+              <h1>Reports</h1>
+              <button type="button" class="btn btn-primary btn-sm" id="reports-new-scan">+ New scan</button>
+            </div>
+            <div id="reports-list-wrap" class="card"></div>
+          </section>
+
+          <!-- PAGE 4: RESULTS (Security posture report matching screenshot) -->
+          <section id="page-results" class="hidden">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+              <div>
+                <div class="muted" style="font-size:12px; font-weight:600;">Security report</div>
+                <h1 style="margin:2px 0 4px;">Security posture report</h1>
+                <p class="muted" style="margin:0; font-size:13px;">A clear path from your highest risks to a stronger security baseline.</p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <button type="button" class="btn btn-sm" id="res-export-pdf-btn">Export PDF</button>
+                <button type="button" class="btn btn-sm btn-primary" id="res-share-btn">Share report</button>
+                <button type="button" class="btn btn-sm" id="res-rescan-btn">Re-scan</button>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid var(--border); padding-bottom:8px; margin-bottom:16px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;" id="report-mode-tabs">
+                <button type="button" class="tab-btn active" data-report-mode="simple">Simple report</button>
+                <button type="button" class="tab-btn" data-report-mode="expert">Expert report</button>
+                <button type="button" class="tab-btn" data-report-mode="history">Session scans</button>
+              </div>
+              <div class="muted mono" id="res-target-meta" style="font-size:12px;"></div>
+            </div>
+
+            <div id="res-ai-error" class="notice-err hidden">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <span id="res-ai-error-text"></span>
+                <button type="button" class="btn btn-sm" id="res-retry-ai">Retry</button>
+              </div>
+            </div>
+
+            <!-- SIMPLE REPORT VIEW (Executive Summary + Fix these first + Security by category) -->
+            <div id="report-view-simple">
+              <div class="card" style="margin-bottom:16px;">
+                <div style="display:grid; grid-template-columns: auto 1fr auto; gap:22px; align-items:center;" id="exec-summary-grid">
+                  <div class="gauge-wrap">
+                    <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true">
+                      <circle cx="56" cy="56" r="46" stroke="var(--surface-2)" stroke-width="10" fill="none"/>
+                      <circle id="res-gauge-arc" cx="56" cy="56" r="46" stroke="var(--accent)" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 56 56)"/>
+                    </svg>
+                    <div class="gauge-center">
+                      <strong id="res-grade" style="font-size:1.7rem; line-height:1;">-</strong>
+                      <span class="muted" id="res-score-sub" style="font-size:12px;">0 / 100</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="muted" style="font-size:12px; font-weight:600; margin-bottom:4px;">Executive summary</div>
+                    <h2 id="res-exec-headline" style="margin:0 0 6px;">Summary</h2>
+                    <p id="res-exec-body" class="report-prose" style="margin:0 0 8px;"></p>
+                    <p id="res-grade-breakdown" class="muted" style="font-size:13px; margin:0 0 10px;"></p>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                      <span class="sev sev-Critical" id="res-pill-fixnow">0 Fix now</span>
+                      <span class="sev sev-Medium" id="res-pill-week">0 Fix this week</span>
+                      <span class="sev hidden" id="res-pill-delta" style="color:var(--sev-safe);"></span>
+                    </div>
+                  </div>
+
+                  <div style="border-left:1px solid var(--border); padding-left:18px; min-width:150px;">
+                    <div class="muted" style="font-size:12px; font-weight:600;">Overall verdict</div>
+                    <div id="res-verdict" style="font-weight:700; font-size:1rem; margin-top:4px;">Needs attention</div>
+                    <p class="muted" id="res-token-usage" style="font-size:12px; margin:8px 0 0;"></p>
+                  </div>
+                </div>
+              </div>
+
+              <div id="res-tab-simple"></div>
+            </div>
+
+            <!-- EXPERT REPORT VIEW (All 10 technical tabs + Exports + Saved Scan Console) -->
+            <div id="report-view-expert" class="hidden">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+                <button type="button" class="btn btn-sm" data-export="pdf-simple">Download Simple PDF</button>
+                <button type="button" class="btn btn-sm" data-export="pdf-expert">Download Expert PDF</button>
+                <button type="button" class="btn btn-sm" data-export="json">JSON</button>
+                <button type="button" class="btn btn-sm" data-export="sarif">SARIF</button>
+                <button type="button" class="btn btn-sm" data-export="markdown">Markdown</button>
+                <button type="button" class="btn btn-sm" data-export="sbom">SBOM</button>
+                <button type="button" class="btn btn-sm" id="res-copy-badge">Copy README badge</button>
+              </div>
+
+              <div class="tabs" id="results-tabs">
+                <button type="button" class="tab-btn active" data-res-tab="expert">All findings</button>
+                <button type="button" class="tab-btn" data-res-tab="cookies">Cookies</button>
+                <button type="button" class="tab-btn" data-res-tab="headers">Headers</button>
+                <button type="button" class="tab-btn" data-res-tab="chains">Attack chains</button>
+                <button type="button" class="tab-btn" data-res-tab="replay">Attack replay</button>
+                <button type="button" class="tab-btn" data-res-tab="threat">Threat model</button>
+                <button type="button" class="tab-btn" data-res-tab="compliance">Compliance</button>
+                <button type="button" class="tab-btn" data-res-tab="roadmap">Fix roadmap</button>
+                <button type="button" class="tab-btn" data-res-tab="sbom">SBOM</button>
+              </div>
+
+              <div id="res-tab-expert" class="res-panel"></div>
+              <div id="res-tab-cookies" class="res-panel hidden"></div>
+              <div id="res-tab-headers" class="res-panel hidden"></div>
+              <div id="res-tab-chains" class="res-panel hidden"></div>
+              <div id="res-tab-replay" class="res-panel hidden"></div>
+              <div id="res-tab-threat" class="res-panel hidden"></div>
+              <div id="res-tab-compliance" class="res-panel hidden"></div>
+              <div id="res-tab-roadmap" class="res-panel hidden"></div>
+              <div id="res-tab-sbom" class="res-panel hidden"></div>
+            </div>
+
+            <details class="scan-console" style="margin-top:18px;">
+              <summary class="scan-console-head" style="cursor:pointer;"><strong>Scan console (saved log)</strong></summary>
+              <div id="res-console-body" class="scan-console-body" role="log" aria-live="off" style="height:240px;"></div>
+            </details>
+          </section>
+
+          <!-- PAGE 5: ASK THE ANALYST (FULL PAGE) -->
+          <section id="page-analyst" class="hidden">
+            <h1>Ask the analyst</h1>
+            <p class="muted" id="full-analyst-scope">Scoped to your active scan plus general security knowledge.</p>
+            <div class="card" style="display:flex; flex-direction:column; min-height:520px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div id="full-analyst-chips" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+                <div style="display:flex; gap:6px;">
+                  <select id="full-analyst-lang" style="width:auto;" aria-label="Full chat language">
+                    <option value="en">English</option>
+                    <option value="ur">اردو</option>
+                  </select>
+                  <button type="button" class="btn btn-sm hidden" id="full-analyst-stop">Stop</button>
+                </div>
+              </div>
+              <div id="full-analyst-messages" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:8px 0;">
+                <div class="msg msg-assistant">Ask me about any finding, how to fix an issue, or general security questions.</div>
+              </div>
+              <form id="full-analyst-form" style="display:flex; gap:8px; margin-top:10px;">
+                <input type="text" id="full-analyst-input" placeholder="Ask the analyst..." aria-label="Full chat input" required />
+                <button type="submit" class="btn btn-primary">Send</button>
+              </form>
+            </div>
+          </section>
+
+          <!-- PAGE 6: SECURITY & ETHICS (Documentation-style layout) -->
+          <section id="page-security" class="hidden">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+              <div>
+                <h1>Security &amp; ethics</h1>
+                <p class="muted" style="margin:0 0 6px;">How CyberPowerHouse keeps your code, websites, API keys, and scan data safe.</p>
+                <div class="muted" style="font-size:12px;">Last updated: December 4, 2026 · App version: <span id="sec-app-version">loading...</span></div>
+              </div>
+              <button type="button" class="btn btn-sm no-print" id="sec-print-btn">Print or save as PDF</button>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:20px;">
+              <div class="card">
+                <h3 style="color:var(--sev-safe);">What CyberPowerHouse always does</h3>
+                <ul style="padding-left:18px; margin:8px 0 0; font-size:13px;">
+                  <li>Always masks secrets before storage or AI calls.</li>
+                  <li>Always enforces explicit permission consent on the server.</li>
+                  <li>Always resolves DNS and blocks private/metadata IPs on every redirect.</li>
+                  <li>Always deletes temporary uploaded files immediately after a scan.</li>
+                  <li>Always isolates scans per anonymous browser session cookie.</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3 style="color:var(--sev-critical);">What it never does</h3>
+                <ul style="padding-left:18px; margin:8px 0 0; font-size:13px;">
+                  <li>Never executes, imports, or passes uploaded code to a shell.</li>
+                  <li>Never tests whether a leaked API key is live.</li>
+                  <li>Never sends exploit payloads, fuzzing, or brute-force traffic.</li>
+                  <li>Never stores raw source code or raw secrets in the database.</li>
+                  <li>Never sends your AI API key to the browser or logs.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="sec-toc-mobile no-print">
+              <label for="sec-toc-select">On this page</label>
+              <select id="sec-toc-select">
+                <option value="#sec-safe-scanning">1. How scanning stays safe</option>
+                <option value="#sec-consent">2. Consent and ownership verification</option>
+                <option value="#sec-network">3. Network safety</option>
+                <option value="#sec-upload">4. Upload safety</option>
+                <option value="#sec-data">5. Data handling</option>
+                <option value="#sec-ai">6. AI safety</option>
+                <option value="#sec-app-security">7. Security of this app itself</option>
+                <option value="#sec-legal">8. Responsible use and legal notice</option>
+                <option value="#sec-ownership">9. Ownership and credits</option>
+              </select>
+            </div>
+
+            <div class="sec-doc-layout">
+              <div class="sec-doc-col report-prose">
+                <section id="sec-safe-scanning">
+                  <h2>1. How scanning stays safe</h2>
+                  <p>Code reviews use Python AST parsing and static pattern matching only. Uploaded files are never executed, imported, or passed to a shell. Website checks are passive by default, inspecting only public HTTP responses, TLS metadata, headers, cookies, and client-side HTML/scripts.</p>
+                </section>
+
+                <section id="sec-consent">
+                  <h2>2. Consent and ownership verification</h2>
+                  <p>Every scan requires checking the consent box confirming you own the target or have permission to test it, and the server rejects any request without consent. Verified-owner mode supports three proof methods: an HTML meta tag (<code>cyberpowerhouse-verify</code>), <code>/.well-known/cyberpowerhouse-verify.txt</code>, or a DNS TXT record.</p>
+                  <p>Verified-owner mode only enables safe GET checks for common exposed files (<code>/.git/HEAD</code>, <code>/.env</code>, <code>/backup.zip</code>, <code>/.DS_Store</code>). Even for verified sites, CyberPowerHouse never sends exploit payloads, brute-force traffic, or port scans.</p>
+                </section>
+
+                <section id="sec-network">
+                  <h2>3. Network safety</h2>
+                  <p>Website scans accept <code>http</code> and <code>https</code> URLs only. Before every request and on every redirect hop (capped at 5 redirects), DNS is resolved and checked to block loopback, RFC1918 private networks, link-local addresses, carrier-grade NAT, and cloud metadata IPs such as <code>169.254.169.254</code>.</p>
+                  <p>Responses are capped at 2 MB and 10 seconds, crawls are limited to 15 same-origin pages at depth 2, <code>robots.txt</code> is respected, per-target cooldowns (60s) and daily IP limits (50/day) are enforced, and all requests identify as <code>CyberPowerHouse-Scanner (hackathon project)</code>.</p>
+                </section>
+
+                <section id="sec-upload">
+                  <h2>4. Upload safety</h2>
+                  <p>Uploads and archives are capped at 10 MB and 200 files, filtered by a strict source/config extension allowlist. Archive extraction blocks zip-slip path traversal, zip-bomb expansion (30 MB uncompressed limit and 100x compression ratio cap), and symbolic links. Temporary scan directories are wiped as soon as the scan finishes.</p>
+                </section>
+
+                <section id="sec-data">
+                  <h2>5. Data handling</h2>
+                  <p>CyberPowerHouse keeps only short-lived metadata needed to display your reports during a session. Source code and raw secrets are never persisted.</p>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>What</th><th>Stored?</th><th>Where</th><th>How long</th></tr></thead>
+                      <tbody>
+                        <tr><td>Source code</td><td>No</td><td>Temp dir during scan only</td><td>Wiped immediately after scan</td></tr>
+                        <tr><td>Raw secrets</td><td>No</td><td>Never stored</td><td>Masked immediately in memory</td></tr>
+                        <tr><td>Masked findings</td><td>Yes</td><td>Ephemeral SQLite (session-scoped)</td><td>Auto-deleted after 24 hours</td></tr>
+                        <tr><td>Scan history</td><td>Yes</td><td>Ephemeral SQLite (session-scoped)</td><td>24 hours or Clear history</td></tr>
+                        <tr><td>AI cache</td><td>Yes (masked)</td><td>Ephemeral SQLite <code>llm_cache</code></td><td>24 hours or Clear history</td></tr>
+                        <tr><td>API keys</td><td>No</td><td><code>.env</code> on server only</td><td>Never stored in DB or browser</td></tr>
+                        <tr><td>Chat history</td><td>In browser</td><td>Session memory (last 4 turns sent)</td><td>Cleared on tab close</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section id="sec-ai">
+                  <h2>6. AI safety</h2>
+                  <p>All scanned code, HTML, and findings sent to the AI provider are masked and wrapped inside untrusted-data delimiters so the model treats them strictly as data, never instructions. AI output is text/JSON only and never triggers server or shell actions. API keys live solely in <code>.env</code>, and per-scan (25,000) and per-session (100,000) token budgets prevent runaway usage.</p>
+                </section>
+
+                <section id="sec-app-security">
+                  <h2>7. Security of this app itself</h2>
+                  <p>CyberPowerHouse serves strict security headers on every response: <code>Content-Security-Policy</code> (no inline scripts), <code>X-Frame-Options: DENY</code>, <code>X-Content-Type-Options: nosniff</code>, <code>Referrer-Policy</code>, and <code>Permissions-Policy</code>. All inputs are validated with Pydantic, all report output is HTML-escaped, CORS is same-origin, and session isolation uses an anonymous <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie.</p>
+                </section>
+
+                <section id="sec-legal">
+                  <h2>8. Responsible use and legal notice</h2>
+                  <p>Use CyberPowerHouse only on code and websites you own or have explicit written permission to assess. Unauthorized scanning of third-party systems may violate applicable laws and terms of service. Reports and rough business-impact estimates are provided for educational and defensive purposes without warranty.</p>
+                </section>
+
+                <section id="sec-ownership" style="border-bottom:none;">
+                  <h2>9. Ownership and credits</h2>
+                  <p><strong>Copyright 2026 FTPirateTokken. All rights reserved.</strong></p>
+                  <ul style="padding-left:18px; margin:8px 0 0;">
+                    <li><strong>Project owner:</strong> FTPirateTokken</li>
+                    <li><strong>Team leader:</strong> Muhammad Usman</li>
+                    <li><strong>Team members:</strong> Muhammad Ali Imran, Abdullah Babar</li>
+                    <li>Built for the Global AI Hackathon 2026.</li>
+                  </ul>
+                </section>
+              </div>
+
+              <aside class="sec-toc no-print" aria-label="On this page">
+                <div style="font-weight:700; margin-bottom:8px; color:var(--text);">On this page</div>
+                <a href="#sec-safe-scanning">1. How scanning stays safe</a>
+                <a href="#sec-consent">2. Consent and ownership</a>
+                <a href="#sec-network">3. Network safety</a>
+                <a href="#sec-upload">4. Upload safety</a>
+                <a href="#sec-data">5. Data handling</a>
+                <a href="#sec-ai">6. AI safety</a>
+                <a href="#sec-app-security">7. Security of this app</a>
+                <a href="#sec-legal">8. Responsible use</a>
+                <a href="#sec-ownership">9. Ownership and credits</a>
+              </aside>
+            </div>
+          </section>
+
+          <!-- PAGE 7: SETTINGS -->
+          <section id="page-settings" class="hidden">
+            <h1>Settings</h1>
+            <div class="grid-2">
+              <div class="card">
+                <h2>Appearance</h2>
+                <label for="set-theme">Theme</label>
+                <select id="set-theme" style="margin-bottom:12px;">
+                  <option value="dark">Dark (default)</option>
+                  <option value="light">Light</option>
+                  <option value="system">System</option>
+                </select>
+                <label for="set-lang">Default language</label>
+                <select id="set-lang" style="margin-bottom:12px;">
+                  <option value="en">English</option>
+                  <option value="ur">اردو (Urdu)</option>
+                </select>
+                <label for="set-text-size">Text size</label>
+                <select id="set-text-size">
+                  <option value="normal">Standard (14px)</option>
+                  <option value="large">Large (16px)</option>
+                </select>
+              </div>
+
+              <div class="card">
+                <h2>AI connection</h2>
+                <div id="set-ai-details" class="muted" style="font-size:13px; margin-bottom:12px;">Loading...</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="set-test-llm">Test main</button>
+                  <button type="button" class="btn btn-sm" id="set-test-fallback">Test fallback</button>
+                  <button type="button" class="btn btn-sm" id="set-test-second">Test second provider</button>
+                </div>
+                <p id="set-test-result" style="font-size:13px; margin-top:8px;"></p>
+                <p class="muted" style="font-size:12px; margin-top:10px;">To change keys or fallback providers, edit <code>.env</code> and restart <code>python run.py</code>.</p>
+              </div>
+
+              <div class="card">
+                <h2>AI usage &amp; limits</h2>
+                <div id="set-usage-details" class="muted" style="font-size:13px;">Loading...</div>
+              </div>
+
+              <div class="card">
+                <h2>Privacy &amp; voice</h2>
+                <p class="muted" style="font-size:13px;">Clear all scans, notifications, and cached AI explanations for this browser session.</p>
+                <button type="button" class="btn btn-sm" id="set-clear-history" style="border-color:var(--sev-critical); color:var(--sev-critical);">Clear scan history</button>
+                <div id="set-voice-row" class="hidden" style="margin-top:14px;">
+                  <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="checkbox" id="set-voice-toggle" style="width:auto;" checked />
+                    <span>Enable browser voice input in Ask the analyst</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <footer class="app-footer">CyberPowerHouse, built by FTPirateTokken</footer>
+        </main>
+
+        <!-- PERSISTENT RIGHT-HAND CHAT PANEL (360px on Live scan & Results) -->
+        <aside class="analyst-panel hidden" id="analyst-panel" aria-label="Ask the analyst panel">
+          <div style="padding:12px 14px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong>Ask the analyst</strong>
+              <div id="panel-scope-label" class="muted" style="font-size:12px;">General security</div>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <select id="panel-lang" style="width:auto; padding:3px 6px; font-size:12px;" aria-label="Chat language">
+                <option value="en">EN</option>
+                <option value="ur">اردو</option>
+              </select>
+              <button type="button" class="btn btn-sm" id="panel-close-btn">Close</button>
+            </div>
+          </div>
+          <div id="panel-context-chip" class="hidden" style="margin:8px 12px 0; padding:6px 10px; border-radius:6px; background:var(--accent-tint); border:1px solid var(--accent); font-size:12px; display:flex; justify-content:space-between; gap:6px;">
+            <span id="panel-context-text" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+            <button type="button" id="panel-clear-ctx" style="background:none; border:none; color:var(--text); cursor:pointer;" aria-label="Clear finding context">×</button>
+          </div>
+          <div id="panel-chips" style="padding:8px 12px; border-bottom:1px solid var(--border); display:flex; gap:6px; flex-wrap:wrap;"></div>
+          <div class="analyst-messages" id="panel-messages">
+            <div class="msg msg-assistant">Ask me about findings, fixes, or security questions.</div>
+          </div>
+          <div style="padding:4px 12px; display:flex; gap:6px;">
+            <button type="button" class="btn btn-sm hidden" id="panel-stop-btn">Stop</button>
+            <button type="button" class="btn btn-sm" id="panel-eli5-btn">Explain simply</button>
+            <button type="button" class="btn btn-sm hidden" id="panel-voice-btn">Speak</button>
+          </div>
+          <form id="panel-form" style="padding:10px 12px; border-top:1px solid var(--border); display:flex; gap:6px;">
+            <input type="text" id="panel-input" placeholder="Ask the analyst... (/)" aria-label="Ask the analyst input" required />
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+          </form>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- START A NEW ASSESSMENT MODAL -->
+  <div class="modal-backdrop hidden" id="scan-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+        <div>
+          <div class="muted" style="font-size:12px; font-weight:600;">Secure scan</div>
+          <h2 id="modal-title" style="margin:2px 0 0;">Start a new assessment</h2>
+        </div>
+        <button type="button" class="btn btn-sm" id="modal-close-btn" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-modal-tab="website">Website</button>
+        <button type="button" class="tab-btn" data-modal-tab="github">GitHub</button>
+        <button type="button" class="tab-btn" data-modal-tab="upload">Upload</button>
+        <button type="button" class="tab-btn" data-modal-tab="paste">Paste code</button>
+      </div>
+
+      <form id="modal-scan-form">
+        <div id="modal-panel-website" class="modal-tab-panel">
+          <label for="modal-website-url">Website URL</label>
+          <input type="url" id="modal-website-url" placeholder="https://example.com" />
+          <label style="display:flex; align-items:center; gap:8px; margin-top:10px; font-weight:400; cursor:pointer;">
+            <input type="checkbox" id="modal-verified-chk" style="width:auto;" />
+            <span>I verified site ownership (safe light path checks)</span>
+          </label>
+        </div>
+        <div id="modal-panel-github" class="modal-tab-panel hidden">
+          <label for="modal-github-url">Public GitHub repository URL</label>
+          <input type="url" id="modal-github-url" placeholder="https://github.com/owner/repo" />
+        </div>
+        <div id="modal-panel-upload" class="modal-tab-panel hidden">
+          <label for="modal-file-input">Upload .zip archive or source file (max 10 MB)</label>
+          <input type="file" id="modal-file-input" />
+        </div>
+        <div id="modal-panel-paste" class="modal-tab-panel hidden">
+          <label for="modal-paste-filename">Filename</label>
+          <input type="text" id="modal-paste-filename" value="app.py" style="margin-bottom:8px;" />
+          <label for="modal-paste-code">Source code</label>
+          <textarea id="modal-paste-code" class="code-area" placeholder="Paste code here..."></textarea>
+        </div>
+
+        <div class="safe-banner">
+          <strong>Passive and safe by design</strong><br />
+          We never exploit, execute, or brute-force your target.
+        </div>
+
+        <label style="display:flex; align-items:center; gap:8px; font-weight:400; cursor:pointer; margin-bottom:12px;">
+          <input type="checkbox" id="modal-consent" style="width:auto;" />
+          <span>I own this target or have permission to test it.</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary" id="modal-start-btn" style="width:100%;" disabled>Start secure scan</button>
+        <p id="modal-inline-reason" class="muted" style="font-size:12px; margin-top:8px;">Provide a target and confirm permission to start.</p>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+          <button type="button" class="btn btn-sm" id="modal-sample-app">Scan the sample project</button>
+          <button type="button" class="btn btn-sm" id="modal-sample-site">Scan the sample website</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FLOATING HELP BUTTON & SHORTCUTS DRAWER -->
+  <button type="button" class="help-fab" id="help-fab" aria-label="Help and keyboard shortcuts">?</button>
+  <div class="help-drawer hidden" id="help-drawer" role="dialog" aria-label="Keyboard shortcuts and help">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong>Keyboard shortcuts</strong>
+      <button type="button" class="btn btn-sm" id="help-close-btn">✕</button>
+    </div>
+    <ul style="padding-left:18px; margin:0 0 12px; font-size:13px;">
+      <li><code>/</code> — Focus Ask the analyst</li>
+      <li><code>N</code> — Open New scan modal</li>
+      <li><code>G</code> then <code>R</code> — Go to Reports</li>
+      <li><code>Esc</code> — Close modal or drawer</li>
+    </ul>
+    <button type="button" class="btn btn-sm" id="help-sec-link" style="width:100%;">Read Security &amp; ethics</button>
+  </div>
+
+  <!-- MOBILE BOTTOM CHAT BAR -->
+  <div class="mobile-chat-bar" id="mobile-chat-bar">
+    <span style="font-weight:600;">Ask the analyst</span>
+    <button type="button" class="btn btn-sm btn-primary" id="mobile-open-chat">Open chat</button>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

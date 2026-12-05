@@ -1,0 +1,5 @@
+# INTENTIONALLY INSECURE DOCKERFILE FOR DEMO & TESTING
+FROM python:latest
+WORKDIR /app
+COPY . .
+CMD ["python", "app.py"]

