@@ -1,0 +1,1 @@
+"""Senior Analyst synthesis engine."""
