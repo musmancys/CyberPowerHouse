@@ -5,11 +5,5 @@
       "maxDuration": 300,
       "includeFiles": "{static/**,samples/**}"
     }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.py"
-    }
-  ]
+  }
 }
